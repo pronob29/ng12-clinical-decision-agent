@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{{ app_name }}</title>
+  <style>
+    :root {
+      --bg: #f6f7fb;
+      --card: #ffffff;
+      --text: #0d1b2a;
+      --muted: #556070;
+      --accent: #0f766e;
+      --accent-2: #115e59;
+      --border: #d6dbe4;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 24px;
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+      color: var(--text);
+      background: radial-gradient(circle at top left, #e3f6f2 0%, var(--bg) 40%);
+    }
+
+    .container {
+      max-width: 980px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: 0 6px 20px rgba(17, 94, 89, 0.08);
+      overflow: hidden;
+    }
+
+    .header {
+      padding: 18px 20px;
+      border-bottom: 1px solid var(--border);
+      background: #ecfdf5;
+    }
+
+    .header h1 {
+      margin: 0;
+      font-size: 1.2rem;
+      font-weight: 700;
+    }
+
+    .tabs {
+      display: flex;
+      border-bottom: 1px solid var(--border);
+      background: #f9fafb;
+    }
+
+    .tab-btn {
+      flex: 1;
+      border: 0;
+      border-right: 1px solid var(--border);
+      padding: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      background: transparent;
+    }
+
+    .tab-btn:last-child { border-right: none; }
+
+    .tab-btn.active {
+      background: #dcfce7;
+      color: #14532d;
+    }
+
+    .panel {
+      display: none;
+      padding: 18px;
+    }
+
+    .panel.active { display: block; }
+
+    .row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    input, select, button, textarea {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 14px;
+    }
+
+    input, select, textarea {
+      min-width: 220px;
+      flex: 1;
+    }
+
+    button {
+      background: var(--accent);
+      color: white;
+      border: none;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button:hover { background: var(--accent-2); }
+
+    .ghost {
+      background: #e2e8f0;
+      color: #111827;
+    }
+
+    pre {
+      margin: 0;
+      padding: 12px;
+      background: #0b1220;
+      color: #e2e8f0;
+      border-radius: 8px;
+      overflow: auto;
+      min-height: 120px;
+    }
+
+    .chat-box {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      min-height: 280px;
+      max-height: 420px;
+      overflow-y: auto;
+      background: #f8fafc;
+      margin-bottom: 12px;
+    }
+
+    .msg {
+      margin-bottom: 10px;
+      padding: 10px;
+      border-radius: 8px;
+      white-space: pre-wrap;
+      border: 1px solid var(--border);
+      background: white;
+    }
+
+    .msg.user {
+      background: #dcfce7;
+      border-color: #bbf7d0;
+    }
+
+    .meta {
+      color: var(--muted);
+      font-size: 12px;
+      margin-bottom: 4px;
+    }
+
+    @media (max-width: 640px) {
+      body { padding: 12px; }
+      .row { flex-direction: column; }
+      input, select, textarea, button { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>{{ app_name }}</h1>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="assessor">Assessor</button>
+      <button class="tab-btn" data-tab="chat">Chat</button>
+    </div>
+
+    <section id="assessor" class="panel active">
+      <div class="row">
+        <select id="patientId">
+          {% for patient_id in patient_ids %}
+          <option value="{{ patient_id }}">{{ patient_id }}</option>
+          {% endfor %}
+        </select>
+        <button id="assessBtn">Assess Risk</button>
+      </div>
+      <pre id="assessResult">{}
+</pre>
+    </section>
+
+    <section id="chat" class="panel">
+      <div class="row">
+        <input id="sessionId" placeholder="Session ID" />
+        <input id="topK" type="number" min="1" max="20" value="5" placeholder="top_k" />
+        <button class="ghost" id="clearBtn">Clear History</button>
+      </div>
+      <div class="chat-box" id="chatBox"></div>
+      <div class="row">
+        <textarea id="chatInput" rows="3" placeholder="Ask a clinical NG12 question..."></textarea>
+      </div>
+      <div class="row">
+        <button id="sendBtn">Send</button>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const tabs = document.querySelectorAll('.tab-btn');
+    const panels = document.querySelectorAll('.panel');
+
+    tabs.forEach(btn => {
+      btn.addEventListener('click', () => {
+        tabs.forEach(t => t.classList.remove('active'));
+        panels.forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(btn.dataset.tab).classList.add('active');
+      });
+    });
+
+    const patientId = document.getElementById('patientId');
+    const assessBtn = document.getElementById('assessBtn');
+    const assessResult = document.getElementById('assessResult');
+
+    assessBtn.addEventListener('click', async () => {
+      assessBtn.disabled = true;
+      assessBtn.textContent = 'Assessing...';
+      try {
+        const res = await fetch('/api/assess', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ patient_id: patientId.value })
+        });
+
+        const payload = await res.json();
+        assessResult.textContent = JSON.stringify(payload, null, 2);
+      } catch (err) {
+        assessResult.textContent = JSON.stringify({ error: String(err) }, null, 2);
+      } finally {
+        assessBtn.disabled = false;
+        assessBtn.textContent = 'Assess Risk';
+      }
+    });
+
+    const sessionIdInput = document.getElementById('sessionId');
+    const topKInput = document.getElementById('topK');
+    const chatInput = document.getElementById('chatInput');
+    const sendBtn = document.getElementById('sendBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const chatBox = document.getElementById('chatBox');
+
+    const sessionSeed = Math.random().toString(36).slice(2, 8);
+    sessionIdInput.value = `session-${sessionSeed}`;
+
+    function citationLabel(citation) {
+      if (typeof citation === 'string') return citation;
+      if (!citation || typeof citation !== 'object') return '';
+      const source = citation.source || 'NG12 PDF';
+      const page = citation.page ?? '?';
+      const chunk = citation.chunk_id || 'n/a';
+      const excerpt = citation.excerpt || '';
+      return `[${source} p.${page} ${chunk}] ${excerpt}`;
+    }
+
+    function addMessage(role, content, citations = []) {
+      const wrap = document.createElement('div');
+      wrap.className = `msg ${role}`;
+
+      const meta = document.createElement('div');
+      meta.className = 'meta';
+      meta.textContent = role === 'user' ? 'User' : 'Assistant';
+
+      const body = document.createElement('div');
+      body.textContent = content;
+
+      wrap.appendChild(meta);
+      wrap.appendChild(body);
+
+      if (citations.length) {
+        const cite = document.createElement('div');
+        cite.className = 'meta';
+        cite.textContent = `Citations: ${citations.map(citationLabel).filter(Boolean).join(' | ')}`;
+        wrap.appendChild(cite);
+      }
+
+      chatBox.appendChild(wrap);
+      chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    sendBtn.addEventListener('click', async () => {
+      const message = chatInput.value.trim();
+      const session_id = sessionIdInput.value.trim();
+      const top_k = Number(topKInput.value) || 5;
+      if (!message || !session_id) return;
+
+      addMessage('user', message);
+      chatInput.value = '';
+
+      sendBtn.disabled = true;
+      sendBtn.textContent = 'Sending...';
+
+      try {
+        const res = await fetch('/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ session_id, message, top_k })
+        });
+
+        const payload = await res.json();
+        if (!res.ok) {
+          addMessage('assistant', `Error: ${payload.detail || 'Request failed'}`);
+        } else {
+          addMessage('assistant', payload.answer, payload.citations || []);
+        }
+      } catch (err) {
+        addMessage('assistant', `Error: ${String(err)}`);
+      } finally {
+        sendBtn.disabled = false;
+        sendBtn.textContent = 'Send';
+      }
+    });
+
+    clearBtn.addEventListener('click', async () => {
+      const session_id = sessionIdInput.value.trim();
+      if (!session_id) return;
+
+      try {
+        await fetch(`/chat/${encodeURIComponent(session_id)}`, { method: 'DELETE' });
+        chatBox.innerHTML = '';
+      } catch (err) {
+        addMessage('assistant', `Error clearing session: ${String(err)}`);
+      }
+    });
+  </script>
+</body>
+</html>

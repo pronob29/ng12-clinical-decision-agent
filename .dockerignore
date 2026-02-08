@@ -1,0 +1,67 @@
+# Don't copy these into Docker image
+
+# Environment variables
+.env
+.env.example
+.env.local
+.env.*.local
+
+# Git
+.git/
+.gitignore
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Documentation (except README)
+*.md
+!README.md
+
+# Python artifacts
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+
+# Type checking
+.mypy_cache/
+.pyre/
+
+# Large PDFs (should download separately)
+*.pdf
+
+# Vector database (should be mounted as volume)
+chroma_db/
+
+# Generated files
+*.log
+*.tmp
+*.temp
+.cache/
+
+# Virtual environments
+venv/
+env/
+.venv/
+ENV/
+
+# CI/CD
+.github/
+.gitlab-ci.yml
+.travis.yml
+
+# Jupyter
+.ipynb_checkpoints/
+*.ipynb
