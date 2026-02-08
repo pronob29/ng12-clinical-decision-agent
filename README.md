@@ -573,4 +573,4 @@ For issues or questions:
 
 ---
 
-**Built with ❤️ using Vertex AI Gemini and FastAPI**
+**Built with love using Vertex AI Gemini and FastAPI**
